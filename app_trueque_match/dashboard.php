@@ -280,6 +280,10 @@ mysqli_close($conexion);
 .msg-in { background:var(--gris-borde); color:var(--blanco-calido); align-self:flex-start; border-bottom-left-radius:4px; }
 .msg-out { background:var(--rojo-tm); color:#fff; align-self:flex-end; border-bottom-right-radius:4px; }
 .chat-input-bar { padding:12px 14px; border-top:1px solid var(--gris-borde); display:flex; gap:8px; }
+.chat-layout { height:480px; }
+.chat-list { width:280px; flex-shrink:0; overflow-y:auto; }
+.chat-layout .chat-window { flex:1; min-width:0; }
+.chat-volver { display:none; }
 .chat-input-bar input { flex:1; background:var(--gris-borde); border:none; border-radius:var(--radius-full); padding:10px 16px; color:var(--blanco-calido); font-size:13px; }
 
 /* PERFIL */
@@ -333,6 +337,13 @@ mysqli_close($conexion);
   .main-content { padding-top:56px; }
   .stats-row { grid-template-columns:repeat(2,1fr); }
   .page-body { padding:16px; }
+  /* CHAT en celular: se ve la lista O la conversación, nunca las dos a la vez */
+  .chat-layout { height:calc(100vh - 150px); height:calc(100dvh - 150px); min-height:320px; }
+  .chat-list { width:100%; }
+  .chat-layout .chat-window { display:none; height:100%; }
+  .chat-layout.chat-abierto .chat-list { display:none; }
+  .chat-layout.chat-abierto .chat-window { display:flex; }
+  .chat-volver { display:inline-flex; }
 }
 </style>
 </head>
@@ -583,9 +594,9 @@ mysqli_close($conexion);
     <div id="sec-chat" style="display:none;">
       <div class="page-header"><div class="page-title">MENSAJES</div></div>
       <div class="page-body">
-        <div class="flex gap-lg" style="height:480px;">
+        <div class="flex gap-lg chat-layout" id="chatLayout">
           <!-- Lista chats -->
-          <div style="width:280px; flex-shrink:0; overflow-y:auto;">
+          <div class="chat-list">
             <div class="chat-list-item" onclick="openChat('María García','M','#C0392B')">
               <div class="avatar avatar-md">M</div>
               <div style="flex:1; min-width:0;">
@@ -626,8 +637,9 @@ mysqli_close($conexion);
             </div>
           </div>
           <!-- Ventana chat -->
-          <div class="chat-window" style="flex:1;">
+          <div class="chat-window">
             <div class="chat-window-header">
+              <button class="btn btn-ghost btn-sm chat-volver" onclick="volverListaChat()" aria-label="Volver a la lista"><i class="fa fa-arrow-left"></i></button>
               <div class="avatar avatar-sm" id="chatAvatar">M</div>
               <div style="font-weight:700; font-size:14px;" id="chatName">María García</div>
               <div style="margin-left:auto; display:flex; gap:8px;">
@@ -1066,6 +1078,12 @@ function openChat(name, initial, color) {
   document.getElementById('chatName').textContent = name;
   document.getElementById('chatAvatar').textContent = initial;
   document.getElementById('chatAvatar').style.background = color;
+  // En celular: oculta la lista y muestra la conversación (en PC no cambia nada)
+  document.getElementById('chatLayout').classList.add('chat-abierto');
+}
+function volverListaChat() {
+  // Quita la clase para que vuelva a verse la lista de chats
+  document.getElementById('chatLayout').classList.remove('chat-abierto');
 }
 function sendMsg() {
   const input = document.getElementById('chatInput');
