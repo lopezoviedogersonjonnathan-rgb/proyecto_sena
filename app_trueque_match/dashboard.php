@@ -344,6 +344,14 @@ mysqli_close($conexion);
   .chat-layout.chat-abierto .chat-list { display:none; }
   .chat-layout.chat-abierto .chat-window { display:flex; }
   .chat-volver { display:inline-flex; }
+  /* Franja fija detrás del botón ☰: lo que sube por debajo se oculta y ya no tapa los títulos */
+  body::before { content:''; position:fixed; top:0; left:0; right:0; height:56px; background:#111111; z-index:150; }
+  /* Tarjetas de trueque en celular: se apilan en filas en vez de salirse por la derecha */
+  .trueque-item { flex-wrap:wrap; }
+  .trueque-exchange { flex:1 1 100%; }
+  .trueque-info { flex:1 1 100%; text-align:left; }
+  /* En el Inicio el estado ya sale a la izquierda; se oculta el repetido */
+  #sec-home .trueque-info .badge { display:none; }
 }
 </style>
 </head>
