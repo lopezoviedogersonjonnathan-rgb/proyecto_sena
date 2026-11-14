@@ -370,11 +370,11 @@ mysqli_close($conexion);
       <div class="menu-item" onclick="showSection('ofertas')"><i class="fa fa-tags"></i> Explorar Ofertas</div>
       <div class="menu-item" onclick="showSection('mis-ofertas')"><i class="fa fa-box"></i> Mis Ofertas</div>
       <div class="menu-label">Intercambios</div>
-      <div class="menu-item" onclick="showSection('trueques')"><i class="fa fa-exchange-alt"></i> Mis Trueques <span class="badge-count">2</span></div>
-      <div class="menu-item" onclick="showSection('chat')"><i class="fa fa-comments"></i> Chat <span class="badge-count">3</span></div>
+      <div class="menu-item" onclick="showSection('trueques')"><i class="fa fa-exchange-alt"></i> Mis Trueques <?php if ($total_trueques > 0): ?><span class="badge-count"><?php echo $total_trueques; ?></span><?php endif; ?></div>
+      <div class="menu-item" onclick="showSection('chat')"><i class="fa fa-comments"></i> Chat</div>
       <div class="menu-label">Cuenta</div>
       <div class="menu-item" onclick="showSection('perfil')"><i class="fa fa-user"></i> Mi Perfil</div>
-      <div class="menu-item" onclick="showSection('notificaciones')"><i class="fa fa-bell"></i> Notificaciones <span class="badge-count">5</span></div>
+      <div class="menu-item" onclick="showSection('notificaciones')"><i class="fa fa-bell"></i> Notificaciones</div>
     </div>
     <div class="sidebar-bottom">
       <div class="menu-item" onclick="logout()" style="color:var(--rojo-tm);"><i class="fa fa-sign-out-alt"></i> Cerrar sesión</div>
@@ -395,10 +395,10 @@ mysqli_close($conexion);
       </div>
       <div class="page-body">
         <div class="stats-row">
-          <div class="stat-card" onclick="showSection('mis-ofertas')" style="cursor:pointer;"><div class="stat-card-icon">📦</div><div class="stat-card-num"><?php echo $total_ofertas; ?></div><div class="stat-card-label">Mis Ofertas</div><div class="stat-card-delta">↑ 2 esta semana</div></div>
-          <div class="stat-card" onclick="showSection('trueques')" style="cursor:pointer;"><div class="stat-card-icon">🔄</div><div class="stat-card-num"><?php echo $total_trueques; ?></div><div class="stat-card-label">Trueques</div><div class="stat-card-delta">↑ 1 nuevo</div></div>
-          <div class="stat-card" onclick="showSection('perfil')" style="cursor:pointer;"><div class="stat-card-icon">⭐</div><div class="stat-card-num"><?php echo $reputacion; ?></div><div class="stat-card-label">Reputación</div><div class="stat-card-delta">Top 10% de la ciudad</div></div>
-          <div class="stat-card" onclick="showSection('perfil')" style="cursor:pointer;"><div class="stat-card-icon">❤️</div><div class="stat-card-num"><?php echo $total_favs; ?></div><div class="stat-card-label">Favoritos</div><div class="stat-card-delta">3 nuevos guardados</div></div>
+          <div class="stat-card" onclick="showSection('mis-ofertas')" style="cursor:pointer;"><div class="stat-card-icon">📦</div><div class="stat-card-num"><?php echo $total_ofertas; ?></div><div class="stat-card-label">Mis Ofertas</div></div>
+          <div class="stat-card" onclick="showSection('trueques')" style="cursor:pointer;"><div class="stat-card-icon">🔄</div><div class="stat-card-num"><?php echo $total_trueques; ?></div><div class="stat-card-label">Trueques</div></div>
+          <div class="stat-card" onclick="showSection('perfil')" style="cursor:pointer;"><div class="stat-card-icon">⭐</div><div class="stat-card-num"><?php echo $reputacion; ?></div><div class="stat-card-label">Reputación</div></div>
+          <div class="stat-card" onclick="showSection('perfil')" style="cursor:pointer;"><div class="stat-card-icon">❤️</div><div class="stat-card-num"><?php echo $total_favs; ?></div><div class="stat-card-label">Favoritos</div></div>
         </div>
 
         <!-- TRUEQUES PENDIENTES -->
@@ -1074,10 +1074,54 @@ function filterTrueques(el, estado) {
 }
 
 // --- CHAT ---
+// Cada contacto tiene su propia conversación (maqueta: vive en memoria mientras la página esté abierta)
+const conversaciones = {
+  'María García': [
+    ['in','Hola! Vi tu oferta de la guitarra, me interesa 🎸'],
+    ['out','¡Hola María! Sí, está disponible. ¿Qué tienes para intercambiar?'],
+    ['in','Tengo una laptop i5 8va generación, 8GB RAM, SSD 256GB. ¿Te interesa?'],
+    ['out','Suena bien! ¿Puedes enviarme fotos de la laptop?'],
+    ['in','¿Aún tienes la guitarra disponible? 😊']
+  ],
+  'Pedro López': [
+    ['out','Hola Pedro, te propongo cambiar mi bicicleta por tu consola.'],
+    ['in','Me parece bien, ¿en qué estado está la bicicleta?'],
+    ['out','Está en buen estado, casi nueva.'],
+    ['in','Perfecto, acepto el trueque 🤝']
+  ],
+  'Laura Vargas': [
+    ['in','Hola, quedó lista la reparación de tu computador.'],
+    ['out','¡Qué bien! Muchas gracias por la ayuda.'],
+    ['in','Con gusto. Cuando quieras te paso a recoger lo del intercambio.'],
+    ['out','Gracias por la reparación 😊']
+  ],
+  'Ana Pérez': [
+    ['in','Hola! Me interesa tu clase de inglés a cambio de una sesión de fotos.'],
+    ['out','Claro, me parece un buen trueque.'],
+    ['in','¿Podemos acordar la fecha?']
+  ]
+};
+let chatActual = 'María García';   // contacto que se está viendo ahora
+
+// Dibuja en pantalla los mensajes del contacto actual (textContent evita meter HTML sin querer)
+function pintarChat() {
+  const msgs = document.getElementById('chatMessages');
+  msgs.innerHTML = '';
+  (conversaciones[chatActual] || []).forEach(function (m) {
+    const div = document.createElement('div');
+    div.className = 'msg msg-' + m[0];
+    div.textContent = m[1];
+    msgs.appendChild(div);
+  });
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
 function openChat(name, initial, color) {
+  chatActual = name;   // recordar con quién hablamos
   document.getElementById('chatName').textContent = name;
   document.getElementById('chatAvatar').textContent = initial;
   document.getElementById('chatAvatar').style.background = color;
+  pintarChat();   // mostrar SU conversación, no la de otro contacto
   // En celular: oculta la lista y muestra la conversación (en PC no cambia nada)
   document.getElementById('chatLayout').classList.add('chat-abierto');
 }
@@ -1089,19 +1133,13 @@ function sendMsg() {
   const input = document.getElementById('chatInput');
   const text = input.value.trim();
   if (!text) return;
-  const msgs = document.getElementById('chatMessages');
-  const div = document.createElement('div');
-  div.className = 'msg msg-out';
-  div.textContent = text;
-  msgs.appendChild(div);
+  const contacto = chatActual;   // guardar a quién se lo escribimos (por si cambia de chat antes de la respuesta)
+  conversaciones[contacto].push(['out', text]);
   input.value = '';
-  msgs.scrollTop = msgs.scrollHeight;
-  setTimeout(() => {
-    const reply = document.createElement('div');
-    reply.className = 'msg msg-in';
-    reply.textContent = '¡Entendido! Te respondo en un momento 😊';
-    msgs.appendChild(reply);
-    msgs.scrollTop = msgs.scrollHeight;
+  pintarChat();
+  setTimeout(function () {
+    conversaciones[contacto].push(['in', '¡Entendido! Te respondo en un momento 😊']);
+    if (chatActual === contacto) pintarChat();   // solo se redibuja si sigue en ese chat
   }, 1200);
 }
 
