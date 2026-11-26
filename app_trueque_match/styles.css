@@ -127,6 +127,17 @@ h1, h2, h3 { font-family: var(--font-display); letter-spacing: 1.5px; }
 }
 .nav-link.active { color: var(--rojo-tm); }
 
+/* ---- NAVBAR EN CELULAR ----
+   En pantallas angostas los 5 elementos del menú no caben en una sola fila: la página se hace
+   más ancha que la pantalla y el navegador la achica y la corre a la izquierda.
+   Aquí el menú pasa a varias filas, centrado, y deja de ser fijo para no ocupar pantalla. */
+@media (max-width: 640px) {
+  .navbar { position: static; height: auto; flex-wrap: wrap; justify-content: center; padding: 10px 12px; gap: 8px; }
+  .navbar-nav { flex-wrap: wrap; justify-content: center; gap: 4px; width: 100%; }
+  .nav-link { padding: 6px 10px; font-size: 13px; }
+  .navbar-nav .btn-sm { padding: 6px 12px; font-size: 12px; margin-left: 0 !important; }
+}
+
 /* ---- BOTONES ---- */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
