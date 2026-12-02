@@ -123,7 +123,7 @@ elseif ($metodo === "POST") {
     // Buscamos el trueque para confirmar que el usuario sí
     // participó en él, y para saber quién es "el otro"
     $buscar = mysqli_query($conexion, 
-        "SELECT id_usuario_propone, id_usuario_recibe FROM trueque WHERE id_trueque = $id_trueque"
+        "SELECT estado, id_usuario_propone, id_usuario_recibe FROM trueque WHERE id_trueque = $id_trueque"
     );
     $trueque = mysqli_fetch_assoc($buscar);
 
@@ -146,6 +146,27 @@ elseif ($metodo === "POST") {
         echo json_encode([
             "status" => "error",
             "mensaje" => "Este usuario no participo en ese trueque"
+        ]);
+        exit();
+    }
+
+    // Solo se evalúa un trueque que ya terminó
+    if ($trueque["estado"] !== "completado") {
+        echo json_encode([
+            "status" => "error",
+            "mensaje" => "Solo puedes evaluar trueques completados"
+        ]);
+        exit();
+    }
+
+    // Una persona solo puede evaluar una vez cada trueque
+    $ya_evaluo = mysqli_query($conexion,
+        "SELECT id_evaluacion FROM evaluacion WHERE id_trueque = $id_trueque AND id_usuario = $id_usuario"
+    );
+    if ($ya_evaluo && mysqli_num_rows($ya_evaluo) > 0) {
+        echo json_encode([
+            "status" => "error",
+            "mensaje" => "Ya evaluaste este trueque"
         ]);
         exit();
     }

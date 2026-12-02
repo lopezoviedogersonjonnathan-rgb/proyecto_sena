@@ -280,6 +280,9 @@ mysqli_close($conexion);
 .msg-in { background:var(--gris-borde); color:var(--blanco-calido); align-self:flex-start; border-bottom-left-radius:4px; }
 .msg-out { background:var(--rojo-tm); color:#fff; align-self:flex-end; border-bottom-right-radius:4px; }
 .chat-input-bar { padding:12px 14px; border-top:1px solid var(--gris-borde); display:flex; gap:8px; }
+/* Estrellas del modal de evaluación */
+.star-btn { background:none; border:none; font-size:38px; line-height:1; color:var(--gris-borde); padding:0 4px; cursor:pointer; transition:var(--transition); }
+.star-btn.on { color:var(--amarillo); }
 .chat-layout { height:480px; }
 .chat-list { width:280px; flex-shrink:0; overflow-y:auto; }
 .chat-layout .chat-window { flex:1; min-width:0; }
@@ -434,10 +437,17 @@ mysqli_close($conexion);
             <div class="badge <?php echo $badge_estado[$tr['estado']] ?? 'badge-yellow'; ?>"><?php echo ucfirst($tr['estado']); ?></div>
             <div class="trueque-user">Con: <?php echo htmlspecialchars($tr['nombre_otro_usuario']); ?></div>
           </div>
-          <?php if ($tr['estado'] === 'pendiente'): ?>
+          <?php if ($tr['estado'] === 'pendiente' && intval($tr['id_usuario_recibe']) === intval($usuario_id)): ?>
+          <!-- Solo quien RECIBE la propuesta puede aceptarla o rechazarla -->
           <div style="display:flex; gap:6px;">
-            <button class="btn btn-primary btn-sm" onclick="showToast('✅ Trueque aceptado')">Aceptar</button>
-            <button class="btn btn-secondary btn-sm" onclick="showToast('❌ Trueque rechazado')">Rechazar</button>
+            <button class="btn btn-primary btn-sm" onclick="cambiarEstadoTrueque(<?php echo intval($tr['id_trueque']); ?>, 'aceptado', this)">Aceptar</button>
+            <button class="btn btn-secondary btn-sm" onclick="cambiarEstadoTrueque(<?php echo intval($tr['id_trueque']); ?>, 'cancelado', this)">Rechazar</button>
+          </div>
+          <?php elseif ($tr['estado'] === 'pendiente'): ?>
+          <!-- Quien PROPUSO solo espera, o cancela su propuesta -->
+          <div style="display:flex; gap:6px; align-items:center;">
+            <span class="trueque-user">⏳ Esperando respuesta</span>
+            <button class="btn btn-ghost btn-sm" onclick="cambiarEstadoTrueque(<?php echo intval($tr['id_trueque']); ?>, 'cancelado', this)">Cancelar</button>
           </div>
           <?php else: ?>
           <button class="btn btn-ghost btn-sm" onclick="showSection('chat')">Chat</button>
@@ -580,17 +590,29 @@ mysqli_close($conexion);
               <div class="badge <?php echo $badge_estado[$tt['estado']] ?? 'badge-yellow'; ?>"><?php echo ucfirst($tt['estado']); ?></div>
               <div class="trueque-user">Con: <?php echo htmlspecialchars($tt['nombre_otro_usuario']); ?> · <?php echo date('d M Y', strtotime($tt['fecha_propuesta'])); ?></div>
             </div>
-            <?php if ($tt['estado'] === 'pendiente'): ?>
+            <?php if ($tt['estado'] === 'pendiente' && intval($tt['id_usuario_recibe']) === intval($usuario_id)): ?>
+            <!-- Solo quien RECIBE la propuesta puede aceptarla o rechazarla -->
             <div style="display:flex;gap:6px;">
-              <button class="btn btn-primary btn-sm" onclick="showToast('✅ Trueque aceptado')">Aceptar</button>
-              <button class="btn btn-secondary btn-sm" onclick="showToast('❌ Trueque rechazado')">Rechazar</button>
+              <button class="btn btn-primary btn-sm" onclick="cambiarEstadoTrueque(<?php echo intval($tt['id_trueque']); ?>, 'aceptado', this)">Aceptar</button>
+              <button class="btn btn-secondary btn-sm" onclick="cambiarEstadoTrueque(<?php echo intval($tt['id_trueque']); ?>, 'cancelado', this)">Rechazar</button>
+            </div>
+            <?php elseif ($tt['estado'] === 'pendiente'): ?>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <span class="trueque-user">⏳ Esperando respuesta</span>
+              <button class="btn btn-ghost btn-sm" onclick="cambiarEstadoTrueque(<?php echo intval($tt['id_trueque']); ?>, 'cancelado', this)">Cancelar</button>
             </div>
             <?php elseif ($tt['estado'] === 'completado' && $tt['mi_evaluacion'] === null): ?>
-            <button class="btn btn-primary btn-sm" onclick="showToast('⭐ Abriendo evaluación...')">Evaluar</button>
+            <button class="btn btn-primary btn-sm"
+                    data-id="<?php echo intval($tt['id_trueque']); ?>"
+                    data-nombre="<?php echo htmlspecialchars($tt['nombre_otro_usuario']); ?>"
+                    onclick="abrirEvaluar(this)">Evaluar</button>
             <?php elseif ($tt['estado'] === 'completado' && $tt['mi_evaluacion'] !== null): ?>
             <div class="badge badge-green">⭐ <?php echo $tt['mi_evaluacion']; ?>/5 evaluado</div>
             <?php elseif ($tt['estado'] === 'aceptado'): ?>
-            <button class="btn btn-ghost btn-sm" onclick="showSection('chat')">💬 Chat</button>
+            <div style="display:flex;gap:6px;">
+              <button class="btn btn-primary btn-sm" onclick="cambiarEstadoTrueque(<?php echo intval($tt['id_trueque']); ?>, 'completado', this)">Completar</button>
+              <button class="btn btn-ghost btn-sm" onclick="showSection('chat')">💬 Chat</button>
+            </div>
             <?php endif; ?>
           </div>
           <?php endforeach; ?>
@@ -971,6 +993,31 @@ mysqli_close($conexion);
   </div>
 
 </form>
+  </div>
+</div>
+<!-- ===== MODAL: EVALUAR TRUEQUE ===== -->
+<div class="modal-overlay" id="modalEvaluar" onclick="if(event.target===this)closeModal('modalEvaluar')">
+  <div class="modal" style="max-width:420px;">
+    <div class="modal-title">EVALUAR TRUEQUE</div>
+    <form onsubmit="enviarEvaluacion(event)" style="display:flex; flex-direction:column; gap:16px;">
+      <div style="color:var(--gris-medio); font-size:14px;">¿Cómo te fue con <strong id="evalNombre" style="color:var(--blanco-calido);"></strong>?</div>
+      <!-- 5 estrellas: al tocar una se pintan las estrellas hasta esa posición -->
+      <div id="evalEstrellas" style="display:flex; justify-content:center; gap:4px;">
+        <button type="button" class="star-btn" data-v="1" onclick="elegirEstrellas(1)" aria-label="1 estrella">★</button>
+        <button type="button" class="star-btn" data-v="2" onclick="elegirEstrellas(2)" aria-label="2 estrellas">★</button>
+        <button type="button" class="star-btn" data-v="3" onclick="elegirEstrellas(3)" aria-label="3 estrellas">★</button>
+        <button type="button" class="star-btn" data-v="4" onclick="elegirEstrellas(4)" aria-label="4 estrellas">★</button>
+        <button type="button" class="star-btn" data-v="5" onclick="elegirEstrellas(5)" aria-label="5 estrellas">★</button>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Comentario (opcional)</label>
+        <textarea id="evalComentario" class="form-control" maxlength="200" placeholder="Cuéntanos cómo fue el intercambio"></textarea>
+      </div>
+      <div style="display:flex; gap:10px;">
+        <button type="button" class="btn btn-ghost btn-full" onclick="closeModal('modalEvaluar')">Cancelar</button>
+        <button type="submit" id="btnEnviarEval" class="btn btn-primary btn-full">ENVIAR</button>
+      </div>
+    </form>
   </div>
 </div>
  <!-- TOAST CONTAINER -->
@@ -1447,6 +1494,116 @@ async function confirmarEliminar(id, titulo) {
 function logout() {
   window.location.href = 'cerrar_sesion.php';
 }
+// =============================================
+// TRUEQUES REALES — Aceptar, Rechazar, Completar y Evaluar
+// Usan api_trueques.php (PUT) y api_evaluaciones.php (POST)
+// =============================================
+
+// Después de un cambio recargamos la página (todo se llena desde PHP al cargar).
+// Guardamos en qué sección estaba la persona para volver ahí y no al Inicio.
+function recargarEnSeccion(seccion) {
+  try { sessionStorage.setItem('seccionAlRecargar', seccion); } catch (e) {}
+  setTimeout(() => location.reload(), 800);
+}
+
+// Cambia el estado de un trueque: 'aceptado', 'cancelado' (rechazar/cancelar) o 'completado'
+async function cambiarEstadoTrueque(idTrueque, estado, boton) {
+  const preguntas = {
+    aceptado:   '¿Aceptar este trueque?',
+    cancelado:  '¿Seguro que quieres rechazar o cancelar este trueque?',
+    completado: '¿Marcar el trueque como completado? Las dos ofertas pasarán a "intercambiada".'
+  };
+  if (!confirm(preguntas[estado] || '¿Continuar?')) return;
+
+  boton.disabled = true;
+
+  // api_trueques.php lee el PUT con parse_str(), por eso URLSearchParams (no FormData)
+  const cuerpo = new URLSearchParams();
+  cuerpo.append('id_trueque', idTrueque);
+  cuerpo.append('estado', estado);
+
+  try {
+    const respuesta = await fetch('api_trueques.php', { method: 'PUT', body: cuerpo });
+    const resultado = await respuesta.json();
+
+    if (resultado.status === 'success') {
+      const avisos = { aceptado: '✅ Trueque aceptado', cancelado: '❌ Trueque cancelado', completado: '🎉 Trueque completado' };
+      showToast(avisos[estado] || '✅ Listo');
+      recargarEnSeccion('trueques');
+    } else {
+      showToast('❌ ' + resultado.mensaje);
+      boton.disabled = false;
+    }
+  } catch (error) {
+    console.error('Error:', error);
+    showToast('❌ Error de conexión. Intenta de nuevo.');
+    boton.disabled = false;
+  }
+}
+
+// --- Evaluar un trueque completado ---
+let evalIdTrueque = 0;
+let evalPuntaje = 0;
+
+function abrirEvaluar(boton) {
+  evalIdTrueque = parseInt(boton.dataset.id, 10);
+  document.getElementById('evalNombre').textContent = boton.dataset.nombre;
+  document.getElementById('evalComentario').value = '';
+  elegirEstrellas(0);   // sin estrellas al abrir
+  showModal('modalEvaluar');
+}
+
+// Pinta las estrellas hasta la posición elegida y guarda el puntaje
+function elegirEstrellas(n) {
+  evalPuntaje = n;
+  document.querySelectorAll('#evalEstrellas .star-btn').forEach(function (b) {
+    b.classList.toggle('on', parseInt(b.dataset.v, 10) <= n);
+  });
+}
+
+async function enviarEvaluacion(e) {
+  e.preventDefault();
+  if (evalPuntaje < 1) { showToast('⭐ Elige de 1 a 5 estrellas'); return; }
+
+  const btn = document.getElementById('btnEnviarEval');
+  btn.disabled = true;
+  btn.textContent = 'Enviando...';
+
+  // POST normal: api_evaluaciones.php lo lee desde $_POST
+  const cuerpo = new URLSearchParams();
+  cuerpo.append('id_trueque', evalIdTrueque);
+  cuerpo.append('puntaje', evalPuntaje);
+  cuerpo.append('comentario', document.getElementById('evalComentario').value.trim());
+
+  try {
+    const respuesta = await fetch('api_evaluaciones.php', { method: 'POST', body: cuerpo });
+    const resultado = await respuesta.json();
+
+    if (resultado.status === 'success') {
+      showToast('⭐ ¡Gracias por tu evaluación!');
+      closeModal('modalEvaluar');
+      recargarEnSeccion('trueques');
+    } else {
+      showToast('❌ ' + resultado.mensaje);
+      btn.disabled = false;
+      btn.textContent = 'ENVIAR';
+    }
+  } catch (error) {
+    console.error('Error:', error);
+    showToast('❌ Error de conexión. Intenta de nuevo.');
+    btn.disabled = false;
+    btn.textContent = 'ENVIAR';
+  }
+}
+
+// Al cargar: si veníamos de una acción sobre un trueque, abrimos esa sección
+try {
+  const seccionGuardada = sessionStorage.getItem('seccionAlRecargar');
+  if (seccionGuardada) {
+    sessionStorage.removeItem('seccionAlRecargar');
+    showSection(seccionGuardada);
+  }
+} catch (e) {}
 </script>
 </body>
 </html>

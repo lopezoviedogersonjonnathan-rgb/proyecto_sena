@@ -169,6 +169,66 @@ elseif ($metodo === "PUT") {
         exit();
     }
 
+    // ------------------------------------------------------------
+    // Reglas de quién puede hacer qué (antes cualquiera con sesión
+    // podía cambiar el estado de cualquier trueque)
+    // ------------------------------------------------------------
+    $id_sesion = usuario_sesion();
+    $buscar_t  = mysqli_query($conexion,
+        "SELECT estado, id_usuario_propone, id_usuario_recibe FROM trueque WHERE id_trueque = $id_trueque"
+    );
+    $trueque_actual = mysqli_fetch_assoc($buscar_t);
+
+    if (!$trueque_actual) {
+        echo json_encode([
+            "status" => "error",
+            "mensaje" => "No existe un trueque con ese id_trueque"
+        ]);
+        exit();
+    }
+
+    $es_propone    = ($id_sesion == $trueque_actual["id_usuario_propone"]);
+    $es_recibe     = ($id_sesion == $trueque_actual["id_usuario_recibe"]);
+    $estado_actual = $trueque_actual["estado"];
+
+    // Solo los dos participantes pueden tocar este trueque
+    if (!$es_propone && !$es_recibe) {
+        http_response_code(403);
+        echo json_encode([
+            "status" => "error",
+            "mensaje" => "No participas en este trueque"
+        ]);
+        exit();
+    }
+
+    // Aceptar: solo quien RECIBE la propuesta, y solo si sigue pendiente
+    if ($estado === "aceptado" && !($es_recibe && $estado_actual === "pendiente")) {
+        http_response_code(403);
+        echo json_encode([
+            "status" => "error",
+            "mensaje" => "Solo quien recibe la propuesta puede aceptarla, y debe estar pendiente"
+        ]);
+        exit();
+    }
+
+    // Cancelar o rechazar: cualquiera de los dos, mientras esté pendiente o aceptado
+    if ($estado === "cancelado" && !in_array($estado_actual, ["pendiente", "aceptado"])) {
+        echo json_encode([
+            "status" => "error",
+            "mensaje" => "Solo se puede cancelar un trueque pendiente o aceptado"
+        ]);
+        exit();
+    }
+
+    // Completar: cualquiera de los dos, pero solo si ya estaba aceptado
+    if ($estado === "completado" && $estado_actual !== "aceptado") {
+        echo json_encode([
+            "status" => "error",
+            "mensaje" => "Solo se puede completar un trueque que ya fue aceptado"
+        ]);
+        exit();
+    }
+
     // Si el trueque se marca como 'completado', además de
     // cambiar el estado, ponemos la fecha_trueque con NOW()
     // y marcamos las dos ofertas involucradas como 'intercambiada'
